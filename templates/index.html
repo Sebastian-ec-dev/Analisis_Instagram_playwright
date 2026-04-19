@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram Bot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-zinc-100 min-h-screen py-8">
+
+    <div class="w-[90%] max-w-6xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden">
+
+        <!-- HEADER -->
+        <div class="bg-gradient-to-r from-pink-500 to-rose-600 text-white p-6">
+            <h1 class="text-3xl font-bold">🤖 Instagram Bot</h1>
+            <p class="text-pink-100">Control Panel</p>
+        </div>
+
+        <div class="p-6 space-y-6">
+
+            <!-- STATUS -->
+            <div id="status-box" class="hidden p-4 rounded-2xl text-center font-medium"></div>
+
+            <button id="control_login" onclick="cookies()" class="bg-rose-600 text-white py-3 rounded-2xl w-full">
+                Guardar Cookies (Login)
+            </button>
+
+            <!-- CONTROLES -->
+            <div id="controls" class="hidden space-y-4">
+
+                <!-- CHIPS -->
+                <div id="user-container" class="border rounded-2xl px-3 py-2 flex flex-wrap gap-2">
+                    <input id="user-input" placeholder="Usuario + Enter" class="flex-1 outline-none py-2">
+                </div>
+
+                <!-- FILTROS -->
+                <div class="flex gap-6 items-center">
+                    <label><input type="checkbox" id="abrirVentana" checked> Abrir Ventana</label>
+
+                    <label><input type="checkbox" id="filterPost" checked> Posts</label>
+                    <label><input type="checkbox" id="filterReel" checked> Reels</label>
+                    <input id="limit" type="number" value="5" min="1" max="20" class="border px-3 py-2 rounded-xl w-24">
+                </div>
+
+                <!-- BOTONES -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="cookies()" class="bg-rose-600 text-white py-3 rounded-2xl">
+                        Guardar Cookies (Login)
+                    </button>
+                    <button onclick="analizar_perfil()" class="bg-black text-white py-3 rounded-2xl">
+                        Analizar Perfil
+                    </button>
+                </div>
+            </div>
+
+            <!-- RESULTADOS -->
+            <div id="results" class="space-y-6"></div>
+
+        </div>
+    </div>
+
+    <div id="loadingModal"
+        class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center hidden z-50">
+
+        <div class="bg-white rounded-2xl shadow-xl p-6 flex flex-col items-center gap-4 w-64">
+
+            <!-- Spinner -->
+            <div class="w-12 h-12 border-4 border-rose-500 border-t-transparent rounded-full animate-spin"></div>
+
+            <!-- Texto -->
+            <p class="text-zinc-700 font-medium">Procesando...</p>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        // =======================
+        // CHIPS
+        // =======================
+        const input = document.getElementById("user-input");
+        const container = document.getElementById("user-container");
+        let users = [];
+
+        input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === "," || e.key === " ") {
+                e.preventDefault();
+
+                const value = input.value.trim().replace("@", "");
+                if (!value) return;
+
+                addUser(value);
+                input.value = "";
+            }
+        });
+
+        input.addEventListener("blur", () => {
+            const value = input.value.trim().replace("@", "");
+            if (value) {
+                addUser(value);
+                input.value = "";
+            }
+        });
+
+        function addUser(value) {
+            const username = value.trim().replace("@", "");
+            if (!username || users.includes(username)) return;
+
+            users.push(username);
+
+            const chip = document.createElement("div");
+            chip.className = "bg-rose-500 text-white px-3 py-1 rounded-full flex gap-2";
+
+            chip.innerHTML = `<span>${username}</span><button>&times;</button>`;
+
+            chip.querySelector("button").onclick = () => {
+                users = users.filter(u => u !== username);
+                chip.remove();
+            };
+
+            container.insertBefore(chip, input);
+        }
+
+        // =======================
+        // LOADING
+        // =======================
+
+        function showLoading() {
+            document.getElementById("loadingModal").classList.remove("hidden");
+        }
+
+        function hideLoading() {
+            document.getElementById("loadingModal").classList.add("hidden");
+        }
+
+        // =======================
+        // STATUS
+        // =======================
+        var Status = "{{ status }}";
+        var Message = "{{ message | safe }}";
+
+        function showInitialStatus() {
+            const box = document.getElementById('status-box');
+            const controls = document.getElementById('controls');
+            const control_login = document.getElementById("control_login");
+
+            if (!Message) return;
+
+            box.classList.remove('hidden');
+
+            if (Status == "True" || Status == true) {
+                box.className = "p-4 bg-emerald-100 text-emerald-700 rounded-2xl";
+                controls.classList.remove('hidden');
+                control_login.classList.add('hidden');
+            } else {
+                box.className = "p-4 bg-red-100 text-red-700 rounded-2xl";
+                controls.classList.add('hidden');
+                control_login.classList.remove('hidden');
+
+            }
+
+            box.innerHTML = Message;
+        }
+
+        // =======================
+        // ACTION
+        // =======================
+        async function sendAction(action) {
+
+            const limit = document.getElementById('limit').value;
+            const filterPost = document.getElementById('filterPost').checked;
+            const filterReel = document.getElementById('filterReel').checked;
+            const abrirVentana = document.getElementById("abrirVentana").checked;
+
+
+            if (action === "analizar_perfil") {
+                if (users.length === 0) {
+                    return alert("Ingresa usuarios");
+                }
+                if (limit == 0 || limit > 20) {
+                    return alert("Solo se permite analizar de 1 a 19 publicaciones");
+                }
+            }
+            if (action === "cookies") {
+                const controls = document.getElementById('controls');
+                const control_login = document.getElementById("control_login");
+                controls.classList.add('hidden');
+                control_login.classList.remove('hidden');
+            }
+
+
+            showLoading();
+
+            const res = await fetch('/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, usernames: users, limit, filterPost, filterReel, abrirVentana })
+            });
+
+            const data = await res.json();
+            hideLoading();
+
+            if (data.type === "cookies") {
+                Status = data.status;
+                Message = data.message;
+                showInitialStatus();
+                return;
+            }
+
+            const resultsContainer = document.getElementById('results');
+            resultsContainer.innerHTML = "";
+
+            const usersData = data.results || data;
+
+            usersData.forEach(user => {
+
+
+
+                let html = `
+    <div class="bg-white rounded-3xl shadow-lg p-6 space-y-6">
+
+        <!-- HEADER PERFIL -->
+        <div class="flex items-center gap-4">
+            <div>
+                <h2 class="text-2xl font-bold">@${user.username}</h2>
+                <p class="text-zinc-500 text-sm">Perfil analizado</p>
+            </div>
+        </div>
+
+        <!-- MÉTRICAS -->
+        <div class="grid grid-cols-3 gap-4">
+            <div class="bg-zinc-100 rounded-2xl p-4 text-center">
+                <p class="text-sm text-zinc-500">Seguidores</p>
+                <p class="text-xl font-bold">${user.followers}</p>
+            </div>
+            <div class="bg-zinc-100 rounded-2xl p-4 text-center">
+                <p class="text-sm text-zinc-500">Siguiendo</p>
+                <p class="text-xl font-bold">${user.following}</p>
+            </div>
+            <div class="bg-zinc-100 rounded-2xl p-4 text-center">
+                <p class="text-sm text-zinc-500">Posts</p>
+                <p class="text-xl font-bold">${user.total_posts}</p>
+            </div>
+        </div>
+
+        <!-- POSTS -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    `;
+
+                user.posts.forEach(p => {
+
+                    if ((p.type === 'post' && !filterPost) ||
+                        (p.type === 'reel' && !filterReel)) return;
+
+                    html += `
+        <div class="bg-zinc-50 rounded-2xl shadow hover:shadow-lg transition overflow-hidden">
+
+            <!-- IMAGEN -->
+            <img src="${p.image_url}" 
+                 class="w-full h-70 object-cover">
+
+            <!-- CONTENIDO -->
+            <div class="p-4 space-y-3">
+
+                <!-- DESCRIPCIÓN -->
+                <p class="text-sm text-zinc-700 line-clamp-3">
+                    ${p.descripcion || "Sin descripción"}
+                </p>
+
+                <!-- STATS -->
+                <div class="flex justify-between text-sm font-medium text-zinc-600">
+                    <span>❤️ ${p.likes}</span>
+                    <span>💬 ${p.comments}</span>
+                    <span class="uppercase text-xs bg-zinc-200 px-2 py-1 rounded">
+                        ${p.type}
+                    </span>
+                </div>
+
+                <!-- LINK -->
+                <a href="${p.post_url}" target="_blank" 
+                   class="block text-center bg-rose-500 text-white py-2 rounded-xl text-sm hover:bg-rose-600">
+                   Ver publicación
+                </a>
+
+            </div>
+        </div>
+        `;
+                });
+
+                html += `
+        </div>
+    </div>
+    `;
+
+                resultsContainer.innerHTML += html;
+            });
+
+        }
+
+        function analizar_perfil() { sendAction('analizar_perfil'); }
+        function cookies() { sendAction('cookies'); }
+
+        window.onload = showInitialStatus;
+
+    </script>
+
+</body>
+
+</html>
