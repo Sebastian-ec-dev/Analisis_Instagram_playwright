@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Instagram Bot</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 
 <body class="bg-zinc-100 min-h-screen py-8">
@@ -34,6 +35,9 @@
                 <div id="user-container" class="border rounded-2xl px-3 py-2 flex flex-wrap gap-2">
                     <input id="user-input" placeholder="Usuario + Enter" class="flex-1 outline-none py-2">
                 </div>
+
+                <input id="api-key" placeholder="Api Key" class="border rounded-2xl px-3 py-2 w-full">
+
 
                 <!-- FILTROS -->
                 <div class="flex gap-6 items-center">
@@ -174,6 +178,7 @@
             const filterPost = document.getElementById('filterPost').checked;
             const filterReel = document.getElementById('filterReel').checked;
             const abrirVentana = document.getElementById("abrirVentana").checked;
+            const apiKey = document.getElementById("api-key").value.trim();
 
 
             if (action === "analizar_perfil") {
@@ -197,7 +202,7 @@
             const res = await fetch('/action', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action, usernames: users, limit, filterPost, filterReel, abrirVentana })
+                body: JSON.stringify({ action, usernames: users, limit, filterPost, filterReel, abrirVentana, apiKey })
             });
 
             const data = await res.json();
@@ -245,6 +250,24 @@
                 <p class="text-xl font-bold">${user.total_posts}</p>
             </div>
         </div>
+
+        <!-- ANÁLISIS -->
+
+         ${user.analisis ? `
+        <div class="bg-zinc-100 rounded-2xl overflow-hidden">
+        <button onclick="toggleAnalysis(this)"
+                class="w-full text-left px-4 py-3 font-semibold flex justify-between items-center">
+            📊 Análisis IA
+            <span>▼</span>
+        </button>
+
+ <div class="px-5 py-2 text-sm text-zinc-700 prose max-w-none leading-relaxed">
+            ${marked.parse(user.analisis)}
+        </div>
+    </div>
+       ` : ""}
+
+    
 
         <!-- POSTS -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -302,6 +325,11 @@
 
         function analizar_perfil() { sendAction('analizar_perfil'); }
         function cookies() { sendAction('cookies'); }
+
+        function toggleAnalysis(btn) {
+            const content = btn.nextElementSibling;
+            content.classList.toggle("hidden");
+        }
 
         window.onload = showInitialStatus;
 

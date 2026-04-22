@@ -3,9 +3,13 @@ from playwright.sync_api import sync_playwright
 import json
 import time
 from pathlib import Path
+import google.generativeai as genai
+
 
 app = Flask(__name__)
 cookies = None
+
+model = genai.GenerativeModel('gemini-3.1-flash-lite-preview')
 
 def configurar_cookies():
     global cookies
@@ -72,11 +76,11 @@ def guardar_cookies():
     except Exception as e:
         return False
 
-
-def analizar_perfil(username, limit, filterPost, filterReel, abrirVentana):
+def analizar_perfil(username, limit, filterPost, filterReel, abrirVentana, apikey):
     global cookies
     configuracion_post_reel = ""
     respuesta = []
+
 
     if(filterPost and filterReel):
         configuracion_post_reel = 'a[href*="/p/"], a[href*="/reel/"]'
@@ -140,7 +144,8 @@ def analizar_perfil(username, limit, filterPost, filterReel, abrirVentana):
                 selectors = {
                     "total_posts": {
                         "Lista": [
-                            'span:has-text("publicaciones") span span' # No tiene enlace asi que buscamos el texto "publicaciones" y luego el span dentro
+                            'span:has-text("publicaciones") span span', # No tiene enlace asi que buscamos el texto "publicaciones" y luego el span dentro
+                            'span:has-text("posts") span span',
                         ],
 
                         "Type": "span"                 
@@ -248,7 +253,55 @@ def analizar_perfil(username, limit, filterPost, filterReel, abrirVentana):
             print(f"Error grave en analizar_perfil: {e}")
             return jsonify({"status": "error", "message": f"Error: {str(e)}"})
 
-    return jsonify(respuesta) 
+    if(len(apikey) > 0):
+        return analisis_ia(respuesta, apikey)
+    else:
+        return jsonify(respuesta)
+
+def analisis_ia(analisis_perfil, apikey):
+
+    genai.configure(api_key=apikey)
+
+
+    for perfil in analisis_perfil:
+
+        filtro_post = []
+        for post in perfil["posts"]:
+            filtro_post.append({
+                "descripcion": post["descripcion"],
+                "likes": post["likes"],
+                "comments": post["comments"],
+                "type": post["type"]
+            })
+          
+        prompt = f"""
+            Eres un experto analista de redes sociales especializado en Instagram. 
+            Analiza el siguiente perfil y sus publicaciones recientes y responde de forma clara y concisa:
+
+            Usuario: {perfil['username']}
+            Total de posts: {perfil['total_posts']}
+            Seguidores: {perfil['followers']}
+            Siguiendo: {perfil['following']}
+
+            Publicaciones:
+            {json.dumps(filtro_post, indent=2, ensure_ascii=False)}
+            """
+
+        try:
+            # Uso de la librería oficial (mucho más limpio que requests)
+            response = model.generate_content(prompt)
+            
+            # Guardamos el análisis dentro del perfil para devolverlo
+            perfil["analisis"] = response.text
+            
+        except Exception as e:
+            perfil["analisis"] = "Error en el análisis"
+    
+    return jsonify(analisis_perfil) 
+
+    
+
+
 
 @app.route('/')
 def home():
@@ -265,6 +318,7 @@ def action():
     filterPost = data.get('filterPost')
     filterReel = data.get('filterReel')
     abrirVentana = data.get("abrirVentana");
+    apikey = data.get("apiKey")
 
     if(action_type == "cookies"):
         cookie_file = Path("instagram_cookies.json")
@@ -276,7 +330,7 @@ def action():
         return jsonify(config)
 
     if(action_type == "analizar_perfil"):
-       return analizar_perfil(username, limit, filterPost, filterReel, abrirVentana)
+       return analizar_perfil(username, limit, filterPost, filterReel, abrirVentana, apikey)
   
 
 if __name__ == '__main__':
