@@ -55,7 +55,7 @@ flowchart TD
 
     D --> C
     C --> E[Scroll para cargar publicaciones]
-    E --> F[Extraer datos del perfil<br/>(seguidores, siguiendo, posts)]
+    E --> F[Extraer datos del perfil (seguidores, siguiendo, posts)]
     F --> G[Extraer posts y reels]
     G --> H{¿API Key de Gemini proporcionada?}
 
@@ -101,14 +101,14 @@ El scraper está diseñado para lidiar con la naturaleza dinámica y cambiante d
 ```mermaid
 flowchart LR
     A[Página del perfil]
-    --> B[Loop de Scroll\n(hasta el límite configurado)]
+    --> B[Loop de Scroll (hasta el límite configurado)]
 
-    B --> C[Seleccionar posts/reels\ncon locator CSS]
+    B --> C[Seleccionar posts/reels con locator CSS]
     C --> D[Extraer: URL, imagen, texto alt]
     D --> E[Hover sobre cada publicación]
-    E --> F[Extraer likes y comentarios\ndel overlay]
+    E --> F[Extraer likes y comentarios del overlay]
     F --> G[Guardar en lista de posts]
-    G --> H[Extraer métricas del perfil\n(con selectores fallback)]
+    G --> H[Extraer métricas del perfil (con selectores fallback)]
 ```
 
 ## 📋 Requisitos
