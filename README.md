@@ -137,6 +137,7 @@ playwright install chromium
 
 ## 📁 Estructura del Proyecto
 
+```bash
 /
 ├── main.py # Aplicación principal (Flask + Playwright)
 ├── instagram_cookies.json # Cookies de sesión (¡NO subir a Git!)
@@ -144,6 +145,7 @@ playwright install chromium
 │ └── index.html # Interfaz web
 ├── README.md
 └── requirements.txt
+```
 
 ## ⚠️ Advertencias Importantes
 
