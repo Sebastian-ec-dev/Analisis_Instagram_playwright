@@ -1,179 +1,152 @@
 # Instagram Profile Scraper con Flask + Playwright
 
-Herramienta web para analizar perfiles de Instagram: extrae datos del perfil (publicaciones, seguidores, seguidos) y publicaciones/reels recientes usando **Flask** y **Playwright**.
+Herramienta web para analizar perfiles públicos de Instagram: extrae datos del perfil (publicaciones, seguidores, seguidos) y publicaciones/reels recientes mediante automatización de navegador con **Playwright** y una interfaz sencilla con **Flask**.
 
 ---
 
 ## 🚀 Características
 
-- Login persistente con cookies guardadas en `instagram_cookies.json`
-- Análisis de múltiples usuarios en una sola ejecución
-- Filtros: solo Posts, solo Reels o ambos
-- Extracción detallada: URL, imagen, descripción (alt), likes y comentarios
-- Modo visible (para depuración) o headless (para automatización)
+- Login persistente mediante cookies (`instagram_cookies.json`)
+- Soporte para análisis de **múltiples usuarios** en una sola ejecución
+- Filtros flexibles: solo Posts, solo Reels o ambos
+- Extracción rica: URL del post/reel, imagen, descripción (`alt`), likes y comentarios
+- Modo visible (`headless=False`) para depuración o modo headless para automatización
+- Análisis opcional con **Google Gemini AI** (gemini-3.1-flash-lite-preview)
 
 ---
+
+## 🏗️ Arquitectura del Proyecto
+
+```mermaid
+flowchart TB
+    subgraph Frontend["Frontend"]
+        UI["Web UI<br/>(Flask + Tailwind CSS)"]
+    end
+
+    subgraph Backend["Backend"]
+        Flask["Flask App"]
+        PW["Playwright Automation"]
+    end
+
+    subgraph Storage["Storage"]
+        Cookies["instagram_cookies.json"]
+    end
+
+    subgraph External["External Services"]
+        IG["Instagram.com"]
+        Gemini["Google Gemini AI<br/>(opcional)"]
+    end
+
+    UI --> Flask
+    Flask --> PW
+    PW --> IG
+    Flask --> Cookies
+    Flask --> Gemini
+```
+
+## 🔄 Flujo General del Proceso
+
+```mermaid
+flowchart TD
+    A[Inicio de la aplicación] --> B{¿Cookies válidas?}
+
+    B -->|Sí| C[Análisis de Perfil]
+    B -->|No| D[Login Manual + Guardar Cookies]
+
+    D --> C
+    C --> E[Scroll para cargar publicaciones]
+    E --> F[Extraer datos del perfil<br/>(seguidores, siguiendo, posts)]
+    F --> G[Extraer posts y reels]
+    G --> H{¿API Key de Gemini proporcionada?}
+
+    H -->|Sí| I[Análisis con IA Gemini]
+    H -->|No| J[Devolver datos en JSON]
+
+    I --> J
+    J --> K[Mostrar resultados en la interfaz web]
+```
+
+## 🔄 Flujo de Login (Cookies)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Browser
+    participant App as Flask App
+    participant File as instagram_cookies.json
+
+    User->>App: Accede a http://127.0.0.1:5000
+    App->>File: Verificar cookies
+    alt Cookies válidas
+        File-->>App: Sesión activa
+    else Cookies no existen o inválidas
+        App->>Browser: Abrir navegador visible
+        Browser->>Instagram: Ir a instagram.com
+        Note over User,Browser: Usuario inicia sesión manualmente
+        Browser-->>App: Obtener cookies
+        App->>File: Guardar cookies (sessionid, ds_user_id, csrftoken)
+    end
+```
+
+## 🧩 Lógica de Scraping (Desarrollo Individual)
+
+El scraper está diseñado para lidiar con la naturaleza dinámica y cambiante de Instagram:
+
+1. Configuración dinámica de selectores según filtros (Posts/Reels)
+2. Scroll inteligente con combinación de scrollTo + scrollBy para forzar lazy-loading
+3. Múltiples selectores fallback para extraer métricas del perfil (followers, following, posts)
+4. Hover + espera para revelar stats de likes/comentarios en la cuadrícula
+5. Manejo robusto de errores por post y por usuario
+
+```mermaid
+flowchart LR
+    A[Página del perfil]
+    --> B[Loop de Scroll\n(hasta el límite configurado)]
+
+    B --> C[Seleccionar posts/reels\ncon locator CSS]
+    C --> D[Extraer: URL, imagen, texto alt]
+    D --> E[Hover sobre cada publicación]
+    E --> F[Extraer likes y comentarios\ndel overlay]
+    F --> G[Guardar en lista de posts]
+    G --> H[Extraer métricas del perfil\n(con selectores fallback)]
+```
 
 ## 📋 Requisitos
 
 ```bash
-pip install flask playwright
+pip install flask playwright google-generativeai
 playwright install chromium
 ```
 
----
-
 ## ⚙️ Cómo Usar
 
-Al iniciar la aplicación se configura automáticamente las cookies. En el primer uso se abre el navegador visible para que inicies sesión manualmente en Instagram.
+1. Clona el repositorio
+2. Instala las dependencias:Bashpip install -r requirements.txt
+3. playwright install chromium
+4. Ejecuta la aplicación:Bashpython main.py
+5. Abre tu navegador en: http://127.0.0.1:5000
+6. En la primera ejecución se abrirá el navegador para que inicies sesión manualmente en Instagram y se guarden las cookies.
+7. Una vez guardadas las cookies, podrás analizar perfiles directamente.
 
----
+## Funcionalidades de la interfaz:
 
-## 🎮 Configuración Completa de Playwright
-
-### 1. Lanzamiento del Navegador
-
-```python
-# Configuración de cookies (login)
-browser = p.chromium.launch(
-    headless=False,
-    args=['--start-maximized']
-)
-
-# Análisis de perfiles
-if abrirVentana:
-    browser = p.chromium.launch(headless=False, args=['--start-maximized'])
-else:
-    browser = p.chromium.launch(headless=True)
-```
-
-**Explicación de parámetros:**
-
-- **`headless=False`**: Abre el navegador con interfaz gráfica (visible). Ideal para login manual y depuración.
-- **`headless=True`**: Ejecuta en segundo plano (sin ventana). Más rápido y eficiente para producción o ejecuciones automáticas.
-- **`--start-maximized`**: Abre el navegador maximizado (pantalla completa).  
-  **¿Para qué sirve?** Instagram carga más contenido según el tamaño de la ventana. Maximizarla simula mejor un usuario real, mejora el lazy-loading y facilita la visualización durante la depuración.
-
-### 2. Creación del BrowserContext y Página
-
-```python
-context = browser.new_context(
-    viewport={"width": 1200, "height": 1080},
-    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-)
-
-page = context.new_page()
-```
-
-- **`viewport`**: Define el tamaño visible de la página (1200×1080 px). Un tamaño grande ayuda a que Instagram cargue más publicaciones por scroll.
-- **`user_agent`**: Simula un navegador Chrome real en Windows para reducir detección.
-- **`page = context.new_page()`**: Crea una nueva página (pestaña) dentro del contexto.
-
-### 3. Navegación a Instagram (Login)
-
-```python
-page.goto("https://www.instagram.com/", wait_until="networkidle")
-time.sleep(20)  # Tiempo adicional para login manual
-```
-
-**`wait_until="networkidle"`**: Espera hasta que la red esté inactiva (no más de 2 conexiones durante 500 ms).  
-Es la opción más estable para el login porque Instagram carga muchos recursos dinámicos, scripts y solicitudes AJAX.
-
-### 4. Configuración Dinámica de Selectores para Posts y Reels
-
-```python
-if (filterPost and filterReel):
-    configuracion_post_reel = 'a[href*="/p/"], a[href*="/reel/"]'
-elif (filterReel):
-    configuracion_post_reel = 'a[href*="/reel/"]'
-elif (filterPost):
-    configuracion_post_reel = 'a[href*="/p/"]'
-```
-
-Este bloque genera el selector CSS según los filtros del usuario:
-
-- Ambos → Posts (`/p/`) y Reels (`/reel/`)
-- Solo Reels
-- Solo Posts
-
-### 5. Extracción de Datos del Perfil
-
-```python
-selectors = {
-    "total_posts": {
-        "Lista": [
-            'span:has-text("publicaciones") span span'   # Busca por texto porque no tiene enlace directo
-        ],
-        "Type": "span"
-    },
-    "followers": {
-        "Lista": [
-            'a[href*="followers"] span[title]'           # Extrae del atributo title
-        ],
-        "Type": "title"
-    },
-    "following": {
-        "Lista": [
-            'a[href*="following"] span span'             # Extrae del span interno
-        ],
-        "Type": "span"
-    },
-}
-```
-
-Cada clave tiene una lista de selectores alternativos y un `"Type"` que indica cómo extraer el valor (`inner_text()` o `get_attribute("title")`).
-
-### 6. Estrategia de Scroll (Infinite Scroll)
-
-```python
-for i in range(limit):
-    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-    time.sleep(3)
-
-    # Scroll adicional para forzar carga de lazy-loading
-    page.evaluate("window.scrollBy(0, -400)")
-    time.sleep(1)
-```
-
-Esta técnica simula el comportamiento humano para cargar más publicaciones en perfiles con scroll infinito.
-
-**Carga del perfil principal:**
-
-```python
-page.goto(f"https://www.instagram.com/{user}/", wait_until="domcontentloaded")
-```
-
-**`wait_until="domcontentloaded"`**: Espera solo a que el DOM principal esté cargado. Es más rápido que `networkidle` y suficiente cuando luego se hace scroll manual.
-
----
+1. Agrega múltiples usuarios (presiona Enter)
+2. Selecciona filtros (Posts / Reels)
+3. Opción de abrir ventana visible
+4. Campo para pegar tu API Key de Google Gemini (opcional)
 
 ## 📁 Estructura del Proyecto
 
-```
 /
-├── app.py                    # Código principal (Flask + Playwright)
-├── instagram_cookies.json    # Cookies de sesión (¡NO subir a Git!)
+├── main.py # Aplicación principal (Flask + Playwright)
+├── instagram_cookies.json # Cookies de sesión (¡NO subir a Git!)
 ├── templates/
-│   └── index.html
-└── README.md
-```
+│ └── index.html # Interfaz web
+├── README.md
+└── requirements.txt
 
----
+## ⚠️ Advertencias Importantes
 
-## ⚠️ Advertencias y Mejores Prácticas con Playwright
-
-- Instagram cambia frecuentemente su HTML y selectores → el scraper puede romperse.
-- Evita ejecuciones muy rápidas o masivas para prevenir bloqueos o shadowban.
-- Combina `wait_until` con `time.sleep()` y scrolls manuales para mayor estabilidad.
-- Usa `headless=False` + `--start-maximized` solo durante pruebas.
-- En producción prefiere `headless=True`.
-
----
-
-## 🚀 Cómo Ejecutar
-
-```bash
-python app.py
-```
-
-Abre tu navegador en: **http://127.0.0.1:5000**
+1. Instagram cambia frecuentemente su estructura HTML → los selectores pueden dejar de funcionar.
+2. Usa la herramienta con moderación para evitar bloqueos.
+3. No compartas el archivo instagram_cookies.json.
