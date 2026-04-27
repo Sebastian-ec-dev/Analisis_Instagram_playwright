@@ -121,9 +121,9 @@ playwright install chromium
 ## ⚙️ Cómo Usar
 
 1. Clona el repositorio
-2. Instala las dependencias:Bashpip install -r requirements.txt
+2. Instala las dependencias: pip install -r requirements.txt
 3. playwright install chromium
-4. Ejecuta la aplicación:Bashpython main.py
+4. Ejecuta la aplicación: python main.py
 5. Abre tu navegador en: http://127.0.0.1:5000
 6. En la primera ejecución se abrirá el navegador para que inicies sesión manualmente en Instagram y se guarden las cookies.
 7. Una vez guardadas las cookies, podrás analizar perfiles directamente.
