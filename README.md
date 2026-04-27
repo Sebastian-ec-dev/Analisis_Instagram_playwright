@@ -145,6 +145,7 @@ playwright install chromium
 │ └── index.html # Interfaz web
 ├── README.md
 └── requirements.txt
+└── documentacion.md  # Documentación técnica detallada
 ```
 
 ## ⚠️ Advertencias Importantes
@@ -152,3 +153,16 @@ playwright install chromium
 1. Instagram cambia frecuentemente su estructura HTML → los selectores pueden dejar de funcionar.
 2. Usa la herramienta con moderación para evitar bloqueos.
 3. No compartas el archivo instagram_cookies.json.
+
+## 📄 Documentación Técnica
+
+Para una explicación detallada de:
+
+- Estrategia anti-bloqueo
+- Gestión de tiempos y sincronización
+- Lógica completa del scraping
+- Desafíos encontrados y soluciones aplicadas
+
+Revisar el archivo:
+
+➡️ `documentacion.md`
